@@ -5,7 +5,6 @@ import io
 import PyPDF2
 
 # PAGE CONFIG
-
 st.set_page_config(
     page_title="Chat dengan Gemini",
     layout="wide",
@@ -23,15 +22,14 @@ with st.sidebar:
     """)
     st.write("## ⚙️ Pengaturan")
     model = st.selectbox(
-    "Pilih Model",
-    ("gemini-2.5-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro")
-)
-
+        "Pilih Model",
+        ("gemini-2.5-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro")
+    )
 
     gemini_key = st.text_input(
         "Masukkan API Key Gemini Anda",
         type="password",
-        value=st.secrets["GEMINI_API_KEY"]
+        value=""  # kosong, biar user isi sendiri
     )
 
     if st.button("🧹 Bersihkan Obrolan"):
@@ -43,9 +41,9 @@ if "messages" not in st.session_state:
     st.session_state["messages"] = []
 
 # SHOW CHAT HISTORY
-    for message in st.session_state["messages"]:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+for message in st.session_state["messages"]:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
 
 # INPUT (TEXT / FILE)
 uploaded_file = st.file_uploader("📄 Unggah file PDF (opsional)", type=["pdf"])
@@ -60,27 +58,30 @@ if prompt := st.chat_input("Ketikkan pertanyaan Anda..."):
         message_placeholder = st.empty()
         full_response = ""
 
-        # Inisialisasi klien Gemini
-        client = genai.Client(api_key=gemini_key)
+        if not gemini_key:
+            st.warning("⚠️ Masukkan API Key Gemini terlebih dahulu di sidebar.")
+        else:
+            # Inisialisasi klien Gemini
+            client = genai.Client(api_key=gemini_key)
 
-        # Jika user upload file PDF
-        file_text = ""
-        if uploaded_file is not None:
-            pdf_reader = PyPDF2.PdfReader(uploaded_file)
-            for page in pdf_reader.pages:
-                file_text += page.extract_text() or ""
-            prompt = f"Teks dari file PDF:\n{file_text}\n\nPertanyaan pengguna: {prompt}"
+            # Jika user upload file PDF
+            file_text = ""
+            if uploaded_file is not None:
+                pdf_reader = PyPDF2.PdfReader(uploaded_file)
+                for page in pdf_reader.pages:
+                    file_text += page.extract_text() or ""
+                prompt = f"Teks dari file PDF:\n{file_text}\n\nPertanyaan pengguna: {prompt}"
 
-        # Streaming respons dari Gemini
-        response = client.models.generate_content_stream(
-            model=model,
-            contents=prompt
-        )
+            # Streaming respons dari Gemini
+            response = client.models.generate_content_stream(
+                model=model,
+                contents=prompt
+            )
 
-        for chunk in response:
-            if chunk.text:
-                full_response += chunk.text
-                message_placeholder.markdown(full_response + "▌")
+            for chunk in response:
+                if chunk.text:
+                    full_response += chunk.text
+                    message_placeholder.markdown(full_response + "▌")
 
-        message_placeholder.markdown(full_response)
-        st.session_state["messages"].append({"role": "assistant", "content": full_response})
+            message_placeholder.markdown(full_response)
+            st.session_state["messages"].append({"role": "assistant", "content": full_response})
